@@ -1,0 +1,19 @@
+{
+  "name": "RailMate — Train & Tatkal Prep",
+  "short_name": "RailMate",
+  "description": "Prepare your train journey and passenger details faster.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071a2d",
+  "theme_color": "#071a2d",
+  "icons": [
+    {
+      "src": "/icons/railmate.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
