@@ -31,8 +31,16 @@ function App() {
   const [gender, setGender] = useState('');
   const [tatkalTime, setTatkalTime] = useState('10:00');
   const [now, setNow] = useState(Date.now());
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    const onInstall = (event) => { event.preventDefault(); setInstallPrompt(event); };
+    window.addEventListener('beforeinstallprompt', onInstall);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    return () => window.removeEventListener('beforeinstallprompt', onInstall);
+  }, []);
   useEffect(() => {
     const term = fromInput.trim();
     if (term.length < 2 || (from && term === 'Pune Junction (PUNE)')) { setFromSuggestions([]); return; }
@@ -122,6 +130,37 @@ function App() {
     finally { setRefreshingTrain(''); }
   }
 
+  async function installApp() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  }
+  async function prepareBooking(train) {
+    const passengerText = passengers.length
+      ? passengers.map((p, i) => (i + 1) + '. ' + p.name + ', ' + p.age + ', ' + (p.gender || 'Gender not set')).join('\n')
+      : 'No saved passengers yet';
+    const details = [
+      'RailMate booking preparation',
+      'From: ' + fromInput,
+      'To: ' + toInput,
+      'Journey date: ' + date,
+      'Train: ' + (train.name || 'Train') + ' (' + train.number + ')',
+      'Class: ' + travelClass,
+      'Quota: ' + (quota === 'TQ' ? 'Tatkal' : 'General'),
+      'Passengers:',
+      passengerText,
+      '',
+      'Complete booking, CAPTCHA, OTP and payment on the official IRCTC website.'
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(details);
+      setNotice('Journey and passenger summary copied. Complete the protected booking steps on IRCTC.');
+    } catch {
+      setNotice('Booking details prepared. If clipboard access is unavailable, use your saved passenger list below.');
+    }
+    window.open(IRCTC, '_blank', 'noopener,noreferrer');
+  }
   function saveJourney() {
     const value = { from, to, date, quota, travelClass };
     localStorage.setItem('railmate-journey', JSON.stringify(value)); setSaved(value);
@@ -137,7 +176,7 @@ function App() {
   }
 
   return <main className="shell">
-    <header className="topbar"><a className="brand" href="#"><span className="brand-mark">R</span> RailMate</a><span className="top-note">FAST JOURNEY PREPARATION</span><a className="irctc-link" href={IRCTC} target="_blank" rel="noreferrer">Open IRCTC ↗</a></header>
+    <header className="topbar"><a className="brand" href="#"><span className="brand-mark">R</span> RailMate</a><span className="top-note">FAST JOURNEY PREPARATION</span><div className="header-actions">{installPrompt && <button className="install-button" onClick={installApp}>Install app</button>}<a className="irctc-link" href={IRCTC} target="_blank" rel="noreferrer">Open IRCTC ↗</a></div></header>
     <section className="hero">
       <div className="eyebrow">LESS WAITING. BETTER PREPARATION.</div>
       <h1>Be ready before<br/><em>the Tatkal rush.</em></h1>
@@ -170,9 +209,10 @@ function App() {
         <div className="train-main"><div><strong>{train.name || 'Train'}</strong><span className="train-number">{train.number}</span></div><div className="route-time"><strong>{train.departure || '--:--'}</strong><span>{train.from || from}</span><b>→</b><strong>{train.arrival || '--:--'}</strong><span>{train.to || to}</span></div></div>
         <div className="train-meta"><span>{train.duration || 'Duration unavailable'}</span><span>{train.availability || 'Refresh for latest availability'}</span>{train.fare != null && <span>₹{train.fare}</span>}</div>
         {train.liveAvailability && <div className="live-result">Latest enquiry: {typeof train.liveAvailability === 'string' ? train.liveAvailability : JSON.stringify(train.liveAvailability)} · {train.refreshedAt} · API {train.providerMs ?? '—'} ms · total {train.totalMs ?? '—'} ms</div>}
-        <div className="train-actions"><button className="secondary" disabled={Boolean(refreshingTrain)} onClick={()=>refreshAvailability(train)}>{refreshingTrain === train.number ? "Checking live availability…" : "Refresh availability"}</button><a href={IRCTC} target="_blank" rel="noreferrer" className="book-link">Continue on IRCTC ↗</a></div>
+        <div className="train-actions"><button className="secondary" disabled={Boolean(refreshingTrain)} onClick={()=>refreshAvailability(train)}>{refreshingTrain === train.number ? "Checking live availability…" : "Refresh availability"}</button><button className="book-link book-action" onClick={()=>prepareBooking(train)}>Prepare &amp; open IRCTC ↗</button></div>
       </article>)}
     </section>
+    {notice && <div className="notice-bar" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss">×</button></div>}
     <section className="panel passenger-panel">
       <div className="panel-heading"><div><span className="eyebrow">04 / PREPARATION</span><h2>Saved passengers</h2></div><span className="microcopy">Stored only in this browser</span></div>
       <form className="passenger-form" onSubmit={addPassenger}><input placeholder="Passenger name" value={name} onChange={e=>setName(e.target.value)} required/><input type="number" placeholder="Age" min="1" max="120" value={age} onChange={e=>setAge(e.target.value)} required/><select value={gender} onChange={e=>setGender(e.target.value)} required aria-label="Passenger gender"><option value="">Gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Transgender">Transgender</option></select><button className="secondary" type="submit">Add passenger</button></form>
