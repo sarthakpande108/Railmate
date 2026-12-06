@@ -44,7 +44,7 @@ async function railCore(path, timing) {
 }
 
 function validDate(v) {
-  return /^\\d{4}-\\d{2}-\\d{2}$/.test(String(v || '')) &&
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) &&
     !Number.isNaN(Date.parse(v + 'T00:00:00Z'));
 }
 
