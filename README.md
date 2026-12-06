@@ -31,3 +31,12 @@ The serverless adapter currently targets RailCore endpoints for station search, 
 
 ## Performance direction
 Keep the critical search path lean: one search request, no blocking page navigation, explicit refresh for live seat enquiry, short provider timeout, and no third-party analytics on the Tatkal flow.
+
+## Android app install
+RailMate is an installable Progressive Web App (PWA). Open the production site in Chrome on Android and use the browser's Install app / Add to Home screen option when offered. The service worker caches only the app shell; API requests and live train/availability data are never cached.
+
+## Booking preparation
+The per-train **Prepare & open IRCTC** action copies the selected journey and saved passenger summary to the device clipboard, then opens the official IRCTC website. This is a convenience handoff only: it does not fill or submit IRCTC forms, solve CAPTCHA, handle OTP, join queues, or make payments. Passenger details remain in that browser's local storage and are not uploaded to RailMate servers. Users should not save sensitive data on shared devices.
+
+## Public-use boundary
+RailMate is a public journey-preparation utility, not a ticketing agent or IRCTC booking service. Do not collect IRCTC passwords, OTPs, payment credentials, or Aadhaar details. Any future in-app ticket booking must be implemented only after IRCTC authorization and compliance review.
