@@ -1,4 +1,4 @@
-const CACHE = 'railmate-shell-v1';
+const CACHE = 'railmate-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/railmate.svg'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -10,13 +10,13 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then((response) => {
-      const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put('/', copy));
+  event.respondWith(
+    fetch(request).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(request, copy));
+      }
       return response;
-    }).catch(() => caches.match('/')));
-    return;
-  }
-  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+    }).catch(() => caches.match(request).then((cached) => cached || (request.mode === 'navigate' ? caches.match('/') : Promise.reject(new Error('Offline asset unavailable')))))
+  );
 });
