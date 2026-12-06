@@ -100,6 +100,9 @@ export default async function handler(req, res) {
 
     const params = new URLSearchParams({ from, to, date, quota, match: 'station' });
     const data = await railCore('/routes/trains?' + params.toString(), timing);
+    if ((data.from_station_code && String(data.from_station_code).toUpperCase() !== from) || (data.to_station_code && String(data.to_station_code).toUpperCase() !== to)) {
+      return fail(res, 502, 'ROUTE_MISMATCH', 'The train provider returned a different route. Please retry or choose another station pair.', startedAt, timing.providerMs);
+    }
     const sourceTrains = Array.isArray(data.trains) ? data.trains : Array.isArray(data.results) ? data.results : [];
     const trains = sourceTrains.map(t => {
       const summary = (t.availability_summary || []).find(a => a.class_code === String(q.class || '').toUpperCase());
@@ -111,8 +114,8 @@ export default async function handler(req, res) {
         duration: Number.isFinite(t.duration_minutes)
           ? Math.floor(t.duration_minutes / 60) + 'h ' + (t.duration_minutes % 60) + 'm'
           : null,
-        from: t.from_station_name || from,
-        to: t.to_station_name || to,
+        from,
+        to,
         availability: summary?.text || summary?.status || 'Refresh for latest availability',
         fare: summary?.fare ?? null,
         classes: Array.isArray(t.classes) ? t.classes : []
