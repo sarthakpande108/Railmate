@@ -100,7 +100,8 @@ export default async function handler(req, res) {
 
     const params = new URLSearchParams({ from, to, date, quota, match: 'station' });
     const data = await railCore('/routes/trains?' + params.toString(), timing);
-    const trains = (data.trains || []).map(t => {
+    const sourceTrains = Array.isArray(data.trains) ? data.trains : Array.isArray(data.results) ? data.results : [];
+    const trains = sourceTrains.map(t => {
       const summary = (t.availability_summary || []).find(a => a.class_code === String(q.class || '').toUpperCase());
       return {
         number: String(t.train_number || ''),
@@ -114,9 +115,9 @@ export default async function handler(req, res) {
         to: t.to_station_name || to,
         availability: summary?.text || summary?.status || 'Refresh for latest availability',
         fare: summary?.fare ?? null,
-        classes: t.classes || []
+        classes: Array.isArray(t.classes) ? t.classes : []
       };
-    }).filter(t => !q.class || t.classes.map(c => String(c).toUpperCase()).includes(String(q.class).toUpperCase()));
+    }).filter(t => !q.class || t.classes.length === 0 || t.classes.map(c => String(c).toUpperCase()).includes(String(q.class).toUpperCase()));
 
     return send(res, 200, { trains, source: 'RailCore', checkedAt: new Date().toISOString() }, startedAt, timing.providerMs);
   } catch (e) {
