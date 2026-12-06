@@ -10,6 +10,11 @@ const IRCTC = 'https://www.irctc.co.in/nget/train-search';
 function App() {
   const [from, setFrom] = useState('PUNE');
   const [to, setTo] = useState('CSMT');
+  const [fromInput, setFromInput] = useState('Pune Junction (PUNE)');
+  const [toInput, setToInput] = useState('Mumbai CSMT (CSMT)');
+  const [fromSuggestions, setFromSuggestions] = useState([]);
+  const [toSuggestions, setToSuggestions] = useState([]);
+  const [stationLoading, setStationLoading] = useState({ from: false, to: false });
   const [date, setDate] = useState(plusDays(1));
   const [quota, setQuota] = useState('TQ');
   const [travelClass, setTravelClass] = useState('SL');
@@ -28,6 +33,49 @@ function App() {
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    const term = fromInput.trim();
+    if (term.length < 2 || (from && term === 'Pune Junction (PUNE)')) { setFromSuggestions([]); return; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setStationLoading(s => ({ ...s, from: true }));
+      try {
+        const response = await fetch('/api/trains?action=stations&q=' + encodeURIComponent(term), { cache: 'no-store' });
+        const data = await response.json();
+        if (active) setFromSuggestions(Array.isArray(data.stations) ? data.stations : []);
+      } catch { if (active) setFromSuggestions([]); }
+      finally { if (active) setStationLoading(s => ({ ...s, from: false })); }
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [fromInput]);
+  useEffect(() => {
+    const term = toInput.trim();
+    if (term.length < 2 || (to && term === 'Mumbai CSMT (CSMT)')) { setToSuggestions([]); return; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setStationLoading(s => ({ ...s, to: true }));
+      try {
+        const response = await fetch('/api/trains?action=stations&q=' + encodeURIComponent(term), { cache: 'no-store' });
+        const data = await response.json();
+        if (active) setToSuggestions(Array.isArray(data.stations) ? data.stations : []);
+      } catch { if (active) setToSuggestions([]); }
+      finally { if (active) setStationLoading(s => ({ ...s, to: false })); }
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [toInput]);
+  function stationFields(station) {
+    const code = String(station.station_code || station.code || station.stationCode || station.station?.code || '').toUpperCase();
+    const name = station.station_name || station.name || station.stationName || station.station?.name || '';
+    const city = station.city || station.city_name || station.cityName || '';
+    return { code, name: String(name || city || code), city: String(city) };
+  }
+  function chooseStation(which, station) {
+    const { code, name, city } = stationFields(station);
+    if (!code) return;
+    const label = city && city.toLowerCase() !== name.toLowerCase() ? name + ', ' + city + ' (' + code + ')' : name + ' (' + code + ')';
+    if (which === 'from') { setFrom(code); setFromInput(label); setFromSuggestions([]); }
+    else { setTo(code); setToInput(label); setToSuggestions([]); }
+  }
   const countdown = useMemo(() => {
     const [h, m] = tatkalTime.split(':').map(Number);
     const target = new Date(date + 'T00:00:00');
@@ -42,6 +90,7 @@ function App() {
 
   async function search(e) {
     e?.preventDefault();
+    if (!from || !to) { setError('Please select both stations from the suggestions so we use the correct station codes.'); return; }
     setLoading(true); setError(''); setTrains([]);
     const params = new URLSearchParams({ action: 'search', from, to, date, quota, class: travelClass });
     try {
@@ -98,8 +147,8 @@ function App() {
       <div className="panel-heading"><div><span className="eyebrow">01 / JOURNEY</span><h2>Find your train</h2></div><button className="text-button" onClick={saveJourney}>Save journey</button></div>
       <form onSubmit={search}>
         <div className="field-grid">
-          <label>FROM <input value={from} onChange={e=>setFrom(e.target.value.toUpperCase())} placeholder="Station code e.g. PUNE" required maxLength="6"/></label>
-          <label>TO <input value={to} onChange={e=>setTo(e.target.value.toUpperCase())} placeholder="Station code e.g. CSMT" required maxLength="6"/></label>
+          <label className="station-field">FROM <input value={fromInput} onChange={e=>{setFromInput(e.target.value);setFrom('');}} placeholder="Type station name or code" autoComplete="off" required aria-label="From station"/>{stationLoading.from && <small>Finding stations…</small>}{fromSuggestions.length > 0 && <div className="station-suggestions">{fromSuggestions.map((s,i)=>{const f=stationFields(s);return <button type="button" key={f.code || i} onMouseDown={e=>e.preventDefault()} onClick={()=>chooseStation('from',s)}><strong>{f.name}</strong><span>{f.city && f.city !== f.name ? f.city + ' · ' : ''}{f.code}</span></button>;})}</div>}</label>
+          <label className="station-field">TO <input value={toInput} onChange={e=>{setToInput(e.target.value);setTo('');}} placeholder="Type station name or code" autoComplete="off" required aria-label="To station"/>{stationLoading.to && <small>Finding stations…</small>}{toSuggestions.length > 0 && <div className="station-suggestions">{toSuggestions.map((s,i)=>{const f=stationFields(s);return <button type="button" key={f.code || i} onMouseDown={e=>e.preventDefault()} onClick={()=>chooseStation('to',s)}><strong>{f.name}</strong><span>{f.city && f.city !== f.name ? f.city + ' · ' : ''}{f.code}</span></button>;})}</div>}</label>
           <label>JOURNEY DATE <input type="date" value={date} min={iso(today)} onChange={e=>setDate(e.target.value)} required/></label>
           <label>CLASS <select value={travelClass} onChange={e=>setTravelClass(e.target.value)}><option>SL</option><option>3A</option><option>2A</option><option>1A</option><option>3E</option><option>CC</option><option>2S</option><option>EC</option></select></label>
           <label>QUOTA <select value={quota} onChange={e=>setQuota(e.target.value)}><option value="TQ">Tatkal</option><option value="GN">General</option></select></label>
