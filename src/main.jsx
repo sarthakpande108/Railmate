@@ -15,6 +15,7 @@ function App() {
   const [travelClass, setTravelClass] = useState('SL');
   const [trains, setTrains] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [refreshingTrain, setRefreshingTrain] = useState('');
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
   const [query, setQuery] = useState('');
@@ -53,13 +54,22 @@ function App() {
   }
 
   async function refreshAvailability(train) {
+    if (refreshingTrain) return;
+    setRefreshingTrain(train.number);
     const params = new URLSearchParams({ action: 'availability', train: train.number, from, to, date, quota, class: travelClass });
     try {
       const r = await fetch('/api/trains?' + params.toString(), { cache: 'no-store' });
       const data = await r.json();
       if (!r.ok) throw new Error(data.message || 'Could not refresh availability');
-      setTrains(old => old.map(t => t.number === train.number ? { ...t, liveAvailability: data.availability || data.status || data, refreshedAt: new Date().toLocaleTimeString() } : t));
+      setTrains(old => old.map(t => t.number === train.number ? {
+        ...t,
+        liveAvailability: data.availability || data.status || data,
+        refreshedAt: new Date().toLocaleTimeString(),
+        providerMs: r.headers.get('X-RailMate-Provider-Ms'),
+        totalMs: r.headers.get('X-RailMate-Total-Ms')
+      } : t));
     } catch (err) { setError(err.message); }
+    finally { setRefreshingTrain(''); }
   }
 
   function saveJourney() {
@@ -105,8 +115,8 @@ function App() {
       {trains.map(train => <article className="train-card" key={train.number}>
         <div className="train-main"><div><strong>{train.name || 'Train'}</strong><span className="train-number">{train.number}</span></div><div className="route-time"><strong>{train.departure || '--:--'}</strong><span>{train.from || from}</span><b>→</b><strong>{train.arrival || '--:--'}</strong><span>{train.to || to}</span></div></div>
         <div className="train-meta"><span>{train.duration || 'Duration unavailable'}</span><span>{train.availability || 'Refresh for latest availability'}</span>{train.fare != null && <span>₹{train.fare}</span>}</div>
-        {train.liveAvailability && <div className="live-result">Latest enquiry: {typeof train.liveAvailability === 'string' ? train.liveAvailability : JSON.stringify(train.liveAvailability)} · {train.refreshedAt}</div>}
-        <div className="train-actions"><button className="secondary" onClick={()=>refreshAvailability(train)}>Refresh availability</button><a href={IRCTC} target="_blank" rel="noreferrer" className="book-link">Continue on IRCTC ↗</a></div>
+        {train.liveAvailability && <div className="live-result">Latest enquiry: {typeof train.liveAvailability === 'string' ? train.liveAvailability : JSON.stringify(train.liveAvailability)} · {train.refreshedAt} · API {train.providerMs ?? '—'} ms · total {train.totalMs ?? '—'} ms</div>}
+        <div className="train-actions"><button className="secondary" disabled={Boolean(refreshingTrain)} onClick={()=>refreshAvailability(train)}>{refreshingTrain === train.number ? "Checking live availability…" : "Refresh availability"}</button><a href={IRCTC} target="_blank" rel="noreferrer" className="book-link">Continue on IRCTC ↗</a></div>
       </article>)}
     </section>
     <section className="panel passenger-panel">
