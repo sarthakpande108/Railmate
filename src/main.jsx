@@ -23,6 +23,7 @@ function App() {
   const [passengers, setPassengers] = useState(() => JSON.parse(localStorage.getItem('railmate-passengers') || '[]'));
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
+  const [gender, setGender] = useState('');
   const [tatkalTime, setTatkalTime] = useState('10:00');
   const [now, setNow] = useState(Date.now());
 
@@ -77,9 +78,13 @@ function App() {
     localStorage.setItem('railmate-journey', JSON.stringify(value)); setSaved(value);
   }
   function addPassenger(e) {
-    e.preventDefault(); if (!name.trim() || !age) return;
-    const next = [...passengers, { name: name.trim(), age: Number(age) }];
-    setPassengers(next); localStorage.setItem('railmate-passengers', JSON.stringify(next)); setName(''); setAge('');
+    e.preventDefault(); if (!name.trim() || !age || !gender) return;
+    const next = [...passengers, { name: name.trim(), age: Number(age), gender }];
+    setPassengers(next); localStorage.setItem('railmate-passengers', JSON.stringify(next)); setName(''); setAge(''); setGender('');
+  }
+  function updatePassengerGender(index, value) {
+    const next = passengers.map((p, i) => i === index ? { ...p, gender: value } : p);
+    setPassengers(next); localStorage.setItem('railmate-passengers', JSON.stringify(next));
   }
 
   return <main className="shell">
@@ -121,8 +126,8 @@ function App() {
     </section>
     <section className="panel passenger-panel">
       <div className="panel-heading"><div><span className="eyebrow">04 / PREPARATION</span><h2>Saved passengers</h2></div><span className="microcopy">Stored only in this browser</span></div>
-      <form className="passenger-form" onSubmit={addPassenger}><input placeholder="Passenger name" value={name} onChange={e=>setName(e.target.value)} required/><input type="number" placeholder="Age" min="1" max="120" value={age} onChange={e=>setAge(e.target.value)} required/><button className="secondary" type="submit">Add passenger</button></form>
-      {passengers.length > 0 ? <ul className="passenger-list">{passengers.map((p,i)=><li key={i}>{p.name}<span>{p.age} years</span><button onClick={()=>{const next=passengers.filter((_,j)=>j!==i);setPassengers(next);localStorage.setItem('railmate-passengers',JSON.stringify(next));}}>Remove</button></li>)}</ul> : <p className="microcopy">Add passenger details ahead of time so you can refer to them quickly. RailMate does not submit passenger data to IRCTC.</p>}
+      <form className="passenger-form" onSubmit={addPassenger}><input placeholder="Passenger name" value={name} onChange={e=>setName(e.target.value)} required/><input type="number" placeholder="Age" min="1" max="120" value={age} onChange={e=>setAge(e.target.value)} required/><select value={gender} onChange={e=>setGender(e.target.value)} required aria-label="Passenger gender"><option value="">Gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Transgender">Transgender</option></select><button className="secondary" type="submit">Add passenger</button></form>
+      {passengers.length > 0 ? <ul className="passenger-list">{passengers.map((p,i)=><li key={i}>{p.name}<span>{p.age} years</span><select aria-label={"Gender for " + p.name} value={p.gender || ""} onChange={e=>updatePassengerGender(i,e.target.value)}><option value="">Set gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Transgender">Transgender</option></select><button onClick={()=>{const next=passengers.filter((_,j)=>j!==i);setPassengers(next);localStorage.setItem('railmate-passengers',JSON.stringify(next));}}>Remove</button></li>)}</ul> : <p className="microcopy">Add passenger details ahead of time so you can refer to them quickly. RailMate does not submit passenger data to IRCTC.</p>}
     </section>
     <footer>RailMate is a journey-preparation tool, not an IRCTC service. Availability can change rapidly and is not a booking guarantee. Never share OTPs or payment credentials with third parties.</footer>
   </main>;
