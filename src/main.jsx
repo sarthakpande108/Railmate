@@ -153,14 +153,13 @@ function App() {
       '',
       'Complete booking, CAPTCHA, OTP and payment on the official IRCTC website.'
     ].join('\n');
-    const bookingTab = window.open(IRCTC, '_blank', 'noopener,noreferrer');
+    window.open(IRCTC, '_blank', 'noopener,noreferrer');
     try {
       await navigator.clipboard.writeText(details);
       setNotice('Journey and passenger summary copied. Complete the protected booking steps on IRCTC.');
     } catch {
       setNotice('Booking details prepared. If clipboard access is unavailable, use your saved passenger list below.');
     }
-    if (!bookingTab) setNotice(current => current + ' If IRCTC did not open, use the Open IRCTC link at the top.');
   }
   function saveJourney() {
     const value = { from, to, date, quota, travelClass };
